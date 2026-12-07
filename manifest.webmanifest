@@ -1,0 +1,18 @@
+{
+  "name": "ねむラボ",
+  "short_name": "ねむラボ",
+  "start_url": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a130f",
+  "theme_color": "#1f1712",
+  "description": "あなた専属の睡眠改善ルームパートナー",
+  "icons": [
+    {
+      "src": "TemplateData/icons/unity-logo-dark.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

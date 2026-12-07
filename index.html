@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#1f1712">
+    <title>ねむラボ</title>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <link rel="manifest" href="manifest.webmanifest">
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: #1a130f;
+        overflow: hidden;
+        overscroll-behavior: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+      }
+      #unity-container {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at top, #2c1e16 0%, #15100c 100%);
+      }
+      #unity-fullscreen-container {
+        position: relative;
+        width: min(100vw, calc(100dvh * 16 / 9));
+        height: min(100dvh, calc(100vw * 9 / 16));
+        max-width: 100vw;
+        max-height: 100dvh;
+        aspect-ratio: 16 / 9;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
+        border: 1px solid rgba(255, 220, 175, 0.14);
+        box-sizing: border-box;
+      }
+      #unity-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        background: #1f1712;
+      }
+      #unity-loading-container {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(160deg, #271b14 0%, #17110d 100%);
+        color: #fff6e8;
+        padding: 24px;
+        box-sizing: border-box;
+        z-index: 20;
+      }
+      .kaimin-badge {
+        font-size: 36px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        margin-bottom: 10px;
+        color: #ffd79a;
+      }
+      .kaimin-sub {
+        font-size: 14px;
+        opacity: 0.85;
+        margin-bottom: 24px;
+        text-align: center;
+      }
+      .kaimin-progress-track {
+        width: min(280px, 76vw);
+        height: 10px;
+        background: rgba(255, 255, 255, 0.14);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      #unity-progress-bar-full {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, #f29d4b, #f7d17c);
+        border-radius: 999px;
+        transition: width 0.12s ease-out;
+      }
+      #unity-loading-percent {
+        margin-top: 10px;
+        font-size: 13px;
+        color: #f6dec0;
+      }
+      #unity-warning {
+        position: fixed;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 50;
+        display: none;
+        max-width: 90vw;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      /* Netlify無料プランの「Powered by Netlify」バッジは表示したまま、右下ではなく画面上部中央へ配置する */
+      #nl-badge-frame {
+        top: calc(env(safe-area-inset-top, 0px) + 2px) !important;
+        bottom: auto !important;
+        right: auto !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+      }
+      /* アプリ内 Avaturn アバター作成フルスクリーンモーダル */
+      #kaimin-avaturn-modal {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100dvh;
+        z-index: 9999;
+        display: none;
+        flex-direction: column;
+        background: #17110d;
+        color: #fff6e8;
+      }
+      #kaimin-avaturn-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: max(10px, env(safe-area-inset-top)) 18px 10px 18px;
+        background: #241912;
+        border-bottom: 1px solid rgba(255, 215, 154, 0.28);
+        flex-shrink: 0;
+      }
+      .kaimin-av-btn {
+        appearance: none;
+        border: 1px solid rgba(255, 220, 175, 0.40);
+        background: #3b2a1e;
+        color: #fff6e8;
+        font-size: 14px;
+        font-weight: 700;
+        padding: 9px 15px;
+        border-radius: 8px;
+        cursor: pointer;
+        text-decoration: none;
+        white-space: nowrap;
+        line-height: 1.2;
+      }
+      .kaimin-av-btn:hover {
+        filter: brightness(1.12);
+      }
+      .kaimin-av-btn-sub {
+        background: #2b4a3f;
+      }
+      .kaimin-av-btn-ext {
+        background: #284564;
+      }
+      #kaimin-avaturn-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: #ffd79a;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: center;
+        flex: 1;
+      }
+      #kaimin-avaturn-right-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #kaimin-avaturn-body {
+        position: relative;
+        flex: 1;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #120d0a;
+      }
+      #kaimin-avaturn-frame-host {
+        width: 100%;
+        height: 100%;
+      }
+      #kaimin-avaturn-frame-host iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        display: block;
+      }
+      #kaimin-avaturn-busy {
+        position: absolute;
+        inset: 0;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: rgba(20, 14, 10, 0.90);
+        color: #fff6e8;
+        padding: 24px;
+        text-align: center;
+        z-index: 10;
+        pointer-events: auto;
+      }
+      .kaimin-spinner {
+        width: 38px;
+        height: 38px;
+        border: 4px solid rgba(255, 215, 154, 0.22);
+        border-top-color: #f5a64c;
+        border-radius: 50%;
+        animation: kaimin-spin 0.85s linear infinite;
+        margin-bottom: 14px;
+      }
+      @keyframes kaimin-spin {
+        to { transform: rotate(360deg); }
+      }
+      #kaimin-avaturn-busy-text {
+        font-size: 15px;
+        line-height: 1.55;
+        color: #ffe8c4;
+        max-width: 320px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="unity-container">
+      <div id="unity-fullscreen-container">
+        <canvas id="unity-canvas" width="1920" height="1080" tabindex="-1"></canvas>
+        <div id="unity-loading-container">
+          <div class="kaimin-badge">ねむラボ</div>
+          <div class="kaimin-sub">お部屋と睡眠パートナーを読み込んでいます…</div>
+          <div class="kaimin-progress-track">
+            <div id="unity-progress-bar-full"></div>
+          </div>
+          <div id="unity-loading-percent">0%</div>
+        </div>
+      </div>
+      <div id="unity-warning"></div>
+    </div>
+    <div id="kaimin-avaturn-modal">
+      <div id="kaimin-avaturn-topbar">
+        <button type="button" id="kaimin-avaturn-close-btn" class="kaimin-av-btn">✕ アプリへ戻る</button>
+        <div id="kaimin-avaturn-title">自分の顔写真・Webカメラでアバター作成（Avaturn） ― 完成後「Next / Export」で自動的に部屋へ登場します</div>
+        <div id="kaimin-avaturn-right-group">
+          <button type="button" id="kaimin-avaturn-file-btn" class="kaimin-av-btn kaimin-av-btn-sub">📁 .glbファイル読込</button>
+          <a id="kaimin-avaturn-ext-link" class="kaimin-av-btn kaimin-av-btn-ext" href="https://demo.avaturn.me" target="_blank" rel="noopener">🌐 別タブでAvaturnを開く</a>
+        </div>
+      </div>
+      <div id="kaimin-avaturn-body">
+        <div id="kaimin-avaturn-frame-host"></div>
+        <div id="kaimin-avaturn-busy">
+          <div class="kaimin-spinner"></div>
+          <div id="kaimin-avaturn-busy-text">Avaturn を起動しています…</div>
+        </div>
+      </div>
+    </div>
+    <script>
+      // 旧ServiceWorkerおよびCacheStorageを解除・削除して常に最新の軽量版を読み込み、メモリ二重消費を防ぐ
+      (function cleanupLegacyServiceWorkerAndCaches() {
+        try {
+          if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              for (var i = 0; i < regs.length; i++) regs[i].unregister();
+            }).catch(function () {});
+          }
+          if ("caches" in window) {
+            caches.keys().then(function (keys) {
+              for (var i = 0; i < keys.length; i++) caches.delete(keys[i]);
+            }).catch(function () {});
+          }
+        } catch (e) {}
+      })();
+
+      var canvas = document.querySelector("#unity-canvas");
+      var loadingContainer = document.querySelector("#unity-loading-container");
+      var progressBarFull = document.querySelector("#unity-progress-bar-full");
+      var loadingPercent = document.querySelector("#unity-loading-percent");
+      var warningBanner = document.querySelector("#unity-warning");
+
+      function unityShowBanner(msg, type) {
+        function updateBannerVisibility() {
+          warningBanner.style.display = warningBanner.children.length ? "block" : "none";
+        }
+        var div = document.createElement("div");
+        div.innerHTML = msg;
+        warningBanner.appendChild(div);
+        if (type === "error") {
+          div.style = "background:#c0392b;color:#fff;padding:10px 14px;font-size:13px;";
+        } else {
+          if (type === "warning") {
+            div.style = "background:#f39c12;color:#111;padding:10px 14px;font-size:13px;";
+          }
+          setTimeout(function () {
+            if (div.parentNode === warningBanner) warningBanner.removeChild(div);
+            updateBannerVisibility();
+          }, 5000);
+        }
+        updateBannerVisibility();
+      }
+
+      // Unity WebGLが内部生成するAudioContextをすべて捕捉し、スマホ(iPhone消音モード・カメラ復帰後含む)でBGM・操作音を確実に鳴らす
+      (function setupMobileAudioUnlock() {
+        var contexts = window.__kaiminAudioContexts || [];
+        window.__kaiminAudioContexts = contexts;
+
+        function wrapAudioContextCtor(ctorName) {
+          var Orig = window[ctorName];
+          if (typeof Orig !== "function" || Orig.__kaiminWrapped) return;
+          var Wrapped = function (opts) {
+            var inst = opts !== undefined ? new Orig(opts) : new Orig();
+            if (contexts.indexOf(inst) === -1) contexts.push(inst);
+            return inst;
+          };
+          Wrapped.prototype = Orig.prototype;
+          try { Object.setPrototypeOf(Wrapped, Orig); } catch (e) {}
+          Wrapped.__kaiminWrapped = true;
+          window[ctorName] = Wrapped;
+        }
+        wrapAudioContextCtor("AudioContext");
+        wrapAudioContextCtor("webkitAudioContext");
+
+        var primed = false;
+        window.__kaiminUnlockAudioNow = function () {
+          try {
+            if (navigator.audioSession && navigator.audioSession.type !== "playback") {
+              navigator.audioSession.type = "playback";
+            }
+          } catch (e) {}
+
+          for (var i = 0; i < contexts.length; i++) {
+            var ctx = contexts[i];
+            if (!ctx) continue;
+            try {
+              if (ctx.state === "suspended" || ctx.state === "interrupted") {
+                ctx.resume();
+              }
+              if (!primed && typeof ctx.createBuffer === "function") {
+                var buf = ctx.createBuffer(1, 1, 22050);
+                var src = ctx.createBufferSource();
+                src.buffer = buf;
+                src.connect(ctx.destination);
+                if (src.start) src.start(0);
+                primed = true;
+              }
+            } catch (e) {}
+          }
+        };
+
+        var unlockEvents = ["touchend", "pointerup", "click", "touchstart", "keydown"];
+        for (var k = 0; k < unlockEvents.length; k++) {
+          window.addEventListener(unlockEvents[k], window.__kaiminUnlockAudioNow, { capture: true, passive: true });
+        }
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "visible") {
+            window.__kaiminUnlockAudioNow();
+          }
+        });
+      })();
+
+      // ====================================================================
+      // アプリ内 Avaturn Web SDK 連携 ＆ スマホ向け GLB 自動軽量化ブリッジ
+      // ====================================================================
+      (function setupKaiminAvaturnBridge() {
+        var avModal = document.getElementById("kaimin-avaturn-modal");
+        var avHost = document.getElementById("kaimin-avaturn-frame-host");
+        var avBusy = document.getElementById("kaimin-avaturn-busy");
+        var avBusyText = document.getElementById("kaimin-avaturn-busy-text");
+        var avCloseBtn = document.getElementById("kaimin-avaturn-close-btn");
+        var avFileBtn = document.getElementById("kaimin-avaturn-file-btn");
+
+        var avState = null;
+
+        function setAvBusy(visible, msg) {
+          if (!avBusy) return;
+          if (msg && avBusyText) avBusyText.textContent = msg;
+          avBusy.style.display = visible ? "flex" : "none";
+        }
+
+        window.kaiminBytesToBase64 = function (bytes) {
+          var chunk = 0x8000;
+          var parts = [];
+          for (var i = 0; i < bytes.length; i += chunk) {
+            parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + chunk)));
+          }
+          return btoa(parts.join(""));
+        };
+
+        function decodeDataUrlToArrayBuffer(dataUrl) {
+          var commaIdx = dataUrl.indexOf(",");
+          if (commaIdx < 0) throw new Error("Invalid data URL");
+          var b64 = dataUrl.substring(commaIdx + 1);
+          var binStr = atob(b64);
+          var len = binStr.length;
+          var out = new Uint8Array(len);
+          for (var i = 0; i < len; i++) out[i] = binStr.charCodeAt(i);
+          return out.buffer;
+        }
+
+        function resizeImageSliceAsync(origSlice, origMime, needsAlpha, maxDim) {
+          return new Promise(function (resolve) {
+            var blob = new Blob([origSlice], { type: origMime || "image/png" });
+            var objUrl = URL.createObjectURL(blob);
+            var img = new Image();
+            img.onload = function () {
+              try {
+                var w = img.naturalWidth || img.width;
+                var h = img.naturalHeight || img.height;
+                if (w <= maxDim && h <= maxDim && origSlice.byteLength <= 180000) {
+                  URL.revokeObjectURL(objUrl);
+                  resolve(null);
+                  return;
+                }
+                var scale = Math.min(1, maxDim / Math.max(w, h));
+                var nw = Math.max(4, Math.round(w * scale));
+                var nh = Math.max(4, Math.round(h * scale));
+                var cvs = document.createElement("canvas");
+                cvs.width = nw;
+                cvs.height = nh;
+                var ctx = cvs.getContext("2d");
+                ctx.drawImage(img, 0, 0, nw, nh);
+                URL.revokeObjectURL(objUrl);
+
+                var outMime = needsAlpha ? "image/png" : "image/jpeg";
+                cvs.toBlob(function (outBlob) {
+                  cvs.width = 1;
+                  cvs.height = 1;
+                  if (!outBlob) {
+                    resolve(null);
+                    return;
+                  }
+                  outBlob.arrayBuffer().then(function (ab) {
+                    var arr = new Uint8Array(ab);
+                    if (arr.byteLength < origSlice.byteLength) {
+                      resolve({ bytes: arr, mimeType: outMime });
+                    } else {
+                      resolve(null);
+                    }
+                  }).catch(function () { resolve(null); });
+                }, outMime, 0.82);
+              } catch (e) {
+                URL.revokeObjectURL(objUrl);
+                resolve(null);
+              }
+            };
+            img.onerror = function () {
+              URL.revokeObjectURL(objUrl);
+              resolve(null);
+            };
+            img.src = objUrl;
+          });
+        }
+
+        // スマホSafariでのOOM防止：Avaturnの2048pxテクスチャを最大512pxへ軽量化してからUnityへ渡す
+        window.kaiminOptimizeGlbArrayBuffer = async function (arrayBuffer) {
+          try {
+            if (!arrayBuffer || arrayBuffer.byteLength < 28) return arrayBuffer;
+            var dv = new DataView(arrayBuffer);
+            if (dv.getUint32(0, true) !== 0x46546C67 || dv.getUint32(4, true) !== 2) return arrayBuffer;
+
+            var jsonChunkLen = dv.getUint32(12, true);
+            var jsonChunkType = dv.getUint32(16, true);
+            if (jsonChunkType !== 0x4E4F534A) return arrayBuffer;
+
+            var binChunkHeaderOffset = 20 + jsonChunkLen;
+            if (binChunkHeaderOffset + 8 > arrayBuffer.byteLength) return arrayBuffer;
+            var binChunkLen = dv.getUint32(binChunkHeaderOffset, true);
+            var binChunkType = dv.getUint32(binChunkHeaderOffset + 4, true);
+            if (binChunkType !== 0x004E4942) return arrayBuffer;
+
+            var jsonText = new TextDecoder("utf-8").decode(new Uint8Array(arrayBuffer, 20, jsonChunkLen));
+            var gltf = JSON.parse(jsonText);
+            if (!gltf.images || !gltf.images.length || !gltf.bufferViews || !gltf.buffers || gltf.buffers.length !== 1) {
+              return arrayBuffer;
+            }
+            if (gltf.extensionsUsed && gltf.extensionsUsed.indexOf("EXT_meshopt_compression") !== -1) {
+              return arrayBuffer;
+            }
+
+            var alphaImgSet = new Set();
+            if (Array.isArray(gltf.materials) && Array.isArray(gltf.textures)) {
+              for (var m = 0; m < gltf.materials.length; m++) {
+                var mat = gltf.materials[m];
+                if (mat && (mat.alphaMode === "BLEND" || mat.alphaMode === "MASK")) {
+                  var bct = mat.pbrMetallicRoughness && mat.pbrMetallicRoughness.baseColorTexture;
+                  if (bct && typeof bct.index === "number" && gltf.textures[bct.index]) {
+                    var srcIdx = gltf.textures[bct.index].source;
+                    if (typeof srcIdx === "number") alphaImgSet.add(srcIdx);
+                  }
+                }
+              }
+            }
+
+            var origBin = new Uint8Array(arrayBuffer, binChunkHeaderOffset + 8, binChunkLen);
+            var replacedBvMap = new Map();
+
+            for (var i = 0; i < gltf.images.length; i++) {
+              var imgDef = gltf.images[i];
+              if (!imgDef || typeof imgDef.bufferView !== "number") continue;
+              var bvIdx = imgDef.bufferView;
+              if (replacedBvMap.has(bvIdx)) continue;
+              var bv = gltf.bufferViews[bvIdx];
+              if (!bv || (bv.buffer || 0) !== 0) continue;
+
+              var start = bv.byteOffset || 0;
+              var origSlice = origBin.subarray(start, start + bv.byteLength);
+              var nameHint = ((imgDef.name || "") + " " + (bv.name || "")).toLowerCase();
+              var needsAlpha = alphaImgSet.has(i) || /alpha|lash|brow|hair|glass|tear|cornea|transp/.test(nameHint);
+
+              var targetMaxDim = (window.innerWidth && window.innerWidth >= 900) ? 1024 : 512;
+              var optimized = await resizeImageSliceAsync(origSlice, imgDef.mimeType, needsAlpha, targetMaxDim);
+              if (optimized) {
+                replacedBvMap.set(bvIdx, optimized.bytes);
+                imgDef.mimeType = optimized.mimeType;
+              }
+            }
+
+            if (replacedBvMap.size === 0) return arrayBuffer;
+
+            var slices = [];
+            var totalBin = 0;
+            for (var b = 0; b < gltf.bufferViews.length; b++) {
+              var view = gltf.bufferViews[b];
+              var chunkBytes;
+              if (replacedBvMap.has(b)) {
+                chunkBytes = replacedBvMap.get(b);
+              } else {
+                var off = view.byteOffset || 0;
+                chunkBytes = origBin.subarray(off, off + view.byteLength);
+              }
+              var padBefore = (4 - (totalBin % 4)) % 4;
+              totalBin += padBefore;
+              view.byteOffset = totalBin;
+              view.byteLength = chunkBytes.byteLength;
+              slices.push({ offset: totalBin, bytes: chunkBytes });
+              totalBin += chunkBytes.byteLength;
+            }
+            var binAlignedLen = totalBin + ((4 - (totalBin % 4)) % 4);
+            gltf.buffers[0].byteLength = binAlignedLen;
+
+            var newJsonBytes = new TextEncoder().encode(JSON.stringify(gltf));
+            var jsonPad = (4 - (newJsonBytes.byteLength % 4)) % 4;
+            var jsonAlignedLen = newJsonBytes.byteLength + jsonPad;
+
+            var totalFileLen = 12 + 8 + jsonAlignedLen + 8 + binAlignedLen;
+            var outBuf = new ArrayBuffer(totalFileLen);
+            var outDv = new DataView(outBuf);
+            var outU8 = new Uint8Array(outBuf);
+
+            outDv.setUint32(0, 0x46546C67, true);
+            outDv.setUint32(4, 2, true);
+            outDv.setUint32(8, totalFileLen, true);
+
+            outDv.setUint32(12, jsonAlignedLen, true);
+            outDv.setUint32(16, 0x4E4F534A, true);
+            outU8.set(newJsonBytes, 20);
+            for (var p = 0; p < jsonPad; p++) outU8[20 + newJsonBytes.byteLength + p] = 0x20;
+
+            var newBinHeader = 20 + jsonAlignedLen;
+            outDv.setUint32(newBinHeader, binAlignedLen, true);
+            outDv.setUint32(newBinHeader + 4, 0x004E4942, true);
+            var binBase = newBinHeader + 8;
+            for (var s = 0; s < slices.length; s++) {
+              outU8.set(slices[s].bytes, binBase + slices[s].offset);
+            }
+
+            console.log("[KaiminAvaturn] GLB optimized:", (arrayBuffer.byteLength / 1048576).toFixed(1) + "MB -> " + (totalFileLen / 1048576).toFixed(1) + "MB");
+            return outBuf;
+          } catch (err) {
+            console.warn("[KaiminAvaturn] GLB optimization skipped:", err);
+            return arrayBuffer;
+          }
+        };
+
+        function destroyFrameResources() {
+          if (avState) {
+            if (avState.msgHandler) {
+              window.removeEventListener("message", avState.msgHandler);
+              avState.msgHandler = null;
+            }
+            if (avState.sdk && typeof avState.sdk.destroy === "function") {
+              try { avState.sdk.destroy(); } catch (e) {}
+            }
+            avState.sdk = null;
+          }
+          if (avHost) avHost.innerHTML = "";
+        }
+
+        async function processExportedAvatarUrl(exportUrl, targetState) {
+          if (!targetState || targetState.exportHandled) return;
+          targetState.exportHandled = true;
+          setAvBusy(true, "作成したアバターをお部屋へ召喚しています…（数秒お待ちください）");
+
+          try {
+            var rawBuf = null;
+            if (exportUrl.indexOf("data:") === 0) {
+              try {
+                var dr = await fetch(exportUrl);
+                rawBuf = await dr.arrayBuffer();
+              } catch (_) {
+                rawBuf = decodeDataUrlToArrayBuffer(exportUrl);
+              }
+            } else {
+              var resp = await fetch(exportUrl);
+              if (!resp.ok) throw new Error("HTTP " + resp.status);
+              rawBuf = await resp.arrayBuffer();
+            }
+
+            // Safariメモリ確保のため、変換＆Unity送信前にAvaturn iframeを先に破棄する
+            destroyFrameResources();
+            await new Promise(function (r) { setTimeout(r, 120); });
+
+            var optBuf = await window.kaiminOptimizeGlbArrayBuffer(rawBuf);
+            rawBuf = null;
+            var b64 = window.kaiminBytesToBase64(new Uint8Array(optBuf));
+            optBuf = null;
+
+            avState = null;
+            setAvBusy(false);
+            if (avModal) avModal.style.display = "none";
+            if (canvas) canvas.style.visibility = "visible";
+
+            if (window.kaiminUnityInstance) {
+              window.kaiminUnityInstance.SendMessage(targetState.goName, targetState.exportMethod, b64);
+            }
+          } catch (err) {
+            console.warn("[KaiminAvaturn] Direct fetch failed, delegating URL to Unity:", err);
+            destroyFrameResources();
+            avState = null;
+            setAvBusy(false);
+            if (avModal) avModal.style.display = "none";
+            if (canvas) canvas.style.visibility = "visible";
+
+            if (window.kaiminUnityInstance) {
+              var payload = (exportUrl && exportUrl.indexOf("http") === 0) ? ("URL:" + exportUrl) : "";
+              window.kaiminUnityInstance.SendMessage(targetState.goName, targetState.exportMethod, payload);
+            }
+          }
+        }
+
+        window.KaiminCloseAvaturnCreator = function (notifyUnity) {
+          var prev = avState;
+          destroyFrameResources();
+          avState = null;
+          setAvBusy(false);
+          if (avModal) avModal.style.display = "none";
+          if (canvas) canvas.style.visibility = "visible";
+
+          if (notifyUnity && prev && prev.cancelMethod && window.kaiminUnityInstance) {
+            try {
+              window.kaiminUnityInstance.SendMessage(prev.goName, prev.cancelMethod, "");
+            } catch (e) {}
+          }
+        };
+
+        window.KaiminOpenAvaturnCreator = async function (goName, exportMethod, cancelMethod) {
+          window.KaiminCloseAvaturnCreator(false);
+
+          var state = {
+            goName: goName,
+            exportMethod: exportMethod,
+            cancelMethod: cancelMethod,
+            sdk: null,
+            msgHandler: null,
+            exportHandled: false
+          };
+          avState = state;
+
+          if (avModal) avModal.style.display = "flex";
+          if (canvas) canvas.style.visibility = "hidden";
+          setAvBusy(true, "アプリ内 Avaturn を起動しています…\n顔写真の撮影・選択からあなたのアバターを作れます！");
+
+          // postMessage 直接監視フォールバックも同時登録
+          state.msgHandler = function (evt) {
+            if (avState !== state || state.exportHandled) return;
+            if (!evt.origin || evt.origin.indexOf("avaturn.") === -1) return;
+            var d = evt.data;
+            if (typeof d === "string") {
+              try { d = JSON.parse(d); } catch (_) { return; }
+            }
+            if (!d) return;
+            if (d.eventName === "v1.asset.loaded" || d.eventName === "load") {
+              setAvBusy(false);
+            }
+            var expUrl = (d.data && d.data.url) || d.url;
+            if ((d.eventName === "v1.avatar.exported" || d.eventName === "export") && expUrl) {
+              processExportedAvatarUrl(expUrl, state);
+            }
+          };
+          window.addEventListener("message", state.msgHandler);
+
+          try {
+            var mod = await import("https://cdn.jsdelivr.net/npm/@avaturn/sdk@1.1.4/dist/index.js");
+            if (avState !== state) return;
+            var AvaturnSDK = mod.AvaturnSDK || mod.default;
+            var sdk = new AvaturnSDK();
+            state.sdk = sdk;
+
+            await sdk.init(avHost, { url: "https://demo.avaturn.dev" });
+            if (avState !== state) {
+              try { sdk.destroy(); } catch (_) {}
+              return;
+            }
+
+            var iframeEl = avHost.querySelector("iframe");
+            if (iframeEl) {
+              iframeEl.setAttribute("allow", "camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *");
+              iframeEl.setAttribute("allowfullscreen", "true");
+            }
+
+            sdk.on("load", function () {
+              if (avState === state && !state.exportHandled) setAvBusy(false);
+            });
+            sdk.on("export", function (data) {
+              if (avState !== state || state.exportHandled) return;
+              if (data && data.url) {
+                processExportedAvatarUrl(data.url, state);
+              }
+            });
+
+            // ロード通知が環境により遅延しても操作を妨げないよう安全解除
+            setTimeout(function () {
+              if (avState === state && !state.exportHandled) setAvBusy(false);
+            }, 2200);
+          } catch (sdkErr) {
+            console.warn("[KaiminAvaturn] SDK CDN import fallback to direct iframe:", sdkErr);
+            if (avState !== state) return;
+            avHost.innerHTML = "";
+            var fallbackIframe = document.createElement("iframe");
+            fallbackIframe.src = "https://demo.avaturn.dev";
+            fallbackIframe.setAttribute("allow", "camera *; microphone *; clipboard-write *");
+            fallbackIframe.setAttribute("allowfullscreen", "true");
+            fallbackIframe.onload = function () {
+              if (avState === state && !state.exportHandled) setAvBusy(false);
+            };
+            avHost.appendChild(fallbackIframe);
+            setTimeout(function () {
+              if (avState === state && !state.exportHandled) setAvBusy(false);
+            }, 3000);
+          }
+        };
+
+        window.KaiminPickGlbFileAndSend = function (goName, methodName, closeAvModalOnSuccess) {
+          try {
+            var existing = document.getElementById("kaimin-glb-file-input");
+            if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+            var input = document.createElement("input");
+            input.id = "kaimin-glb-file-input";
+            input.type = "file";
+            input.accept = ".glb,.gltf,model/gltf-binary,application/octet-stream";
+            input.style.display = "none";
+            document.body.appendChild(input);
+
+            input.onchange = function (evt) {
+              var file = evt.target.files && evt.target.files[0];
+              if (!file) {
+                if (!closeAvModalOnSuccess && window.kaiminUnityInstance) {
+                  window.kaiminUnityInstance.SendMessage(goName, methodName, "");
+                }
+                return;
+              }
+              if (closeAvModalOnSuccess) {
+                setAvBusy(true, "選択した .glb アバターをお部屋へ召喚しています…");
+              }
+              var reader = new FileReader();
+              reader.onload = async function () {
+                try {
+                  if (closeAvModalOnSuccess) {
+                    destroyFrameResources();
+                    await new Promise(function (r) { setTimeout(r, 80); });
+                  }
+                  var optBuf = await window.kaiminOptimizeGlbArrayBuffer(reader.result);
+                  var b64 = window.kaiminBytesToBase64(new Uint8Array(optBuf));
+                  if (closeAvModalOnSuccess) {
+                    avState = null;
+                    setAvBusy(false);
+                    if (avModal) avModal.style.display = "none";
+                    if (canvas) canvas.style.visibility = "visible";
+                  }
+                  if (window.kaiminUnityInstance) {
+                    window.kaiminUnityInstance.SendMessage(goName, methodName, b64);
+                  }
+                } catch (err) {
+                  console.error("[KaiminAvaturn] File read error:", err);
+                  if (closeAvModalOnSuccess) setAvBusy(false);
+                  if (!closeAvModalOnSuccess && window.kaiminUnityInstance) {
+                    window.kaiminUnityInstance.SendMessage(goName, methodName, "");
+                  }
+                }
+              };
+              reader.readAsArrayBuffer(file);
+            };
+            input.click();
+          } catch (e) {
+            console.error("[KaiminAvaturn] PickGlbFile error:", e);
+          }
+        };
+
+        if (avCloseBtn) {
+          avCloseBtn.addEventListener("click", function () {
+            window.KaiminCloseAvaturnCreator(true);
+          });
+        }
+        if (avFileBtn) {
+          avFileBtn.addEventListener("click", function () {
+            if (avState) {
+              window.KaiminPickGlbFileAndSend(avState.goName, avState.exportMethod, true);
+            }
+          });
+        }
+      })();
+
+      var buildUrl = "Build";
+      var loaderUrl = buildUrl + "/9abfc2b5fd6bb0e9ffc2349387677984.loader.js";
+      var config = {
+        arguments: [],
+        dataUrl: buildUrl + "/1ec83e5929356bafc9fda6b1cd245535.data.unityweb",
+        frameworkUrl: buildUrl + "/e77061575730a44dc074dd882995cfe1.framework.js.unityweb",
+        codeUrl: buildUrl + "/c70c708d4324614f8e17f8c1ccd210bd.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        autoSyncPersistentDataPath: true,
+        fullscreenElementID: "unity-fullscreen-container",
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        companyName: "DefaultCompany",
+        productName: "デモ",
+        productVersion: "0.1.0",
+        showBanner: unityShowBanner
+      };
+
+
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          var pct = Math.min(100, Math.round(progress * 100));
+          progressBarFull.style.width = pct + "%";
+          loadingPercent.textContent = pct + "%";
+        }).then(function (unityInstance) {
+          window.kaiminUnityInstance = unityInstance;
+          loadingContainer.style.display = "none";
+        }).catch(function (message) {
+          loadingPercent.textContent = "読み込みエラー: " + message;
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
